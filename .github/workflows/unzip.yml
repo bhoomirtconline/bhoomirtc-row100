@@ -1,0 +1,38 @@
+name: Unzip site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    if: contains(github.event.head_commit.message, 'Add files via upload') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract zip
+        run: |
+          python3 - << 'PY'
+          import zipfile, pathlib
+          z=zipfile.ZipFile('row100-site.zip')
+          names=z.namelist()
+          print(names)
+          z.extractall('.')
+          PY
+          ls -la
+      - name: Flatten single folder if needed
+        run: |
+          if [ ! -f index.html ]; then
+            d=$(find . -maxdepth 2 -name index.html | head -1)
+            if [ -n "$d" ]; then dir=$(dirname "$d"); echo "Flattening $dir"; cp -a "$dir"/. .; rm -rf "$dir"; fi
+          fi
+          ls -la
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -f row100-site.zip
+          git add -A
+          git diff --cached --quiet || git commit -m "Extract site files"
+          git push
